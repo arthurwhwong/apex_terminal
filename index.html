@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>APEX 2.8 // Institutional Multi-Asset Terminal</title>
+<title>APEX 2.9 // Institutional Multi-Asset Terminal</title>
 <style>
   :root {
     --bg: #070a0f;
@@ -402,9 +402,27 @@
     color: #fff; font-family: var(--font-mono); font-size: 0.85rem; margin-bottom: 0.85rem; border-radius: 0.25rem;
   }
 
-@media(min-width:1181px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}.topbar,.syntax-bar,#errBanner{flex:none}.grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0;overflow:auto}.center-col{overflow:hidden}.quote-hdr,.toolbar,.telemetry-strip,.base-box{flex:none}.chart-stage{flex:1 1 0;min-height:100px;height:auto}.wl-list{flex:1;max-height:none;min-height:0}.right-col>div:last-child{flex:1;min-height:0;display:flex;flex-direction:column}.right-col #logPanel{flex:1;max-height:none!important}.curve-box{flex:none}}
+@media(min-width:1181px){body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}.topbar,.syntax-bar,#errBanner{flex:none}.grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.col{min-height:0;overflow:auto}.center-col{overflow:hidden}.quote-hdr,.toolbar,.telemetry-strip,.base-box{flex:none}.chart-stage{flex:1 1 0;min-height:100px;height:auto}.wl-list{flex:1;max-height:none;min-height:0}.curve-box{flex:none}}
 @media(max-width:1180px){.base-box{flex:none}.chart-stage{height:clamp(20rem,65vh,52rem)}}
 #tvContainerWrap.bond-native{display:flex!important;flex-direction:column;overflow:hidden}#tvContainerWrap.bond-native>div:last-child{flex:1;min-height:0;height:auto!important}.modal{max-height:95vh;overflow:auto}.ma-btn:disabled,.tf-btn:disabled{opacity:.35;cursor:default}
+
+/* Right desk: reserve the remaining height for news, keep audit compact. */
+.right-col>.desk-fixed{flex:0 0 auto}
+.right-col>.news-section{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.right-col #newsPanel{flex:1 1 auto;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.right-col>.audit-section{flex:0 0 auto;margin-top:auto;min-height:0;display:flex;flex-direction:column}
+.right-col #logPanel{height:clamp(5rem,13vh,9rem);max-height:none!important;overflow:auto;overscroll-behavior:contain}
+.right-col .audit-section.expanded #logPanel{height:clamp(8rem,34vh,24rem)}
+.audit-tools{display:flex;align-items:center;gap:.4rem}.audit-toggle{font-size:.65rem;padding:.15rem .35rem}
+.news-intro{color:var(--muted);font-size:.72rem;padding:.5rem .85rem;border-bottom:1px solid var(--border);flex:none}
+.news-item{display:block;text-decoration:none;color:var(--text);padding:.7rem .25rem;border-bottom:1px solid var(--border)}
+.news-item:hover{background:rgba(6,182,212,.07)}.news-item:hover .news-title{color:var(--cyan)}
+.news-item:focus-visible,.news-source:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.news-source{display:block;color:var(--cyan);font-size:.72rem;line-height:1.5;margin-top:.3rem;font-weight:500}
+.news-current{background:rgba(245,158,11,.07);border-left:2px solid var(--amber);padding-left:.55rem}
+@media(min-width:1181px){.right-col{overflow-y:auto}.right-col>.news-section{min-height:8rem}.right-col>.audit-section.expanded #logPanel{height:clamp(7rem,26vh,18rem)}}
+@media(max-width:1180px){.right-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.right-col>.news-section{grid-column:1/-1;min-height:20rem}.right-col #newsPanel{max-height:50vh}.right-col>.audit-section{grid-column:1/-1}}
+@media(max-width:780px){.right-col{display:flex}.right-col>.news-section{min-height:16rem}.right-col #newsPanel{max-height:55vh}}
 </style>
 </head>
 <body>
@@ -413,7 +431,7 @@
 
 <!-- Top Navigation with Exchange Dropdown + Auto-CAPS Code Input -->
 <div class="topbar">
-  <div class="brand"><span class="brand-dot"></span>APEX 2.8 // TERMINAL</div>
+  <div class="brand"><span class="brand-dot"></span>APEX 2.9 // TERMINAL</div>
   <div class="search-wrap">
     <select id="exchSelect" class="exch-select" title="Select Exchange" onchange="onExchangeChange()">
       <option value="AUTO">EXCH: AUTO</option>
@@ -571,7 +589,7 @@
 
   <!-- RIGHT COLUMN -->
   <div class="col right-col">
-    <div>
+    <div class="desk-fixed">
       <div class="sec-hdr"><span>LEVEL II BOOK &amp; TIME/SALES TAPE</span><span>SOURCE</span></div>
       <div class="desk-sec">
         <div class="l2-grid">
@@ -581,18 +599,18 @@
       </div>
     </div>
 
-    <div>
+    <div class="desk-fixed">
       <div class="sec-hdr"><span>FUNDAMENTALS &amp; DESK METRICS</span><span id="deskMode">EQUITY</span></div>
       <div class="desk-sec" id="metricsPanel"></div>
     </div>
 
-    <div>
-      <div class="sec-hdr"><span>APEX DESK CONTEXT (STATIC)</span><span>STATIC</span></div>
+    <div class="news-section">
+      <div class="sec-hdr"><span>APEX NEWS &amp; DESK CONTEXT</span><span>EXTERNAL</span></div><div class="news-intro">Research topics and news links. Opens in a new tab; not a live headline feed.</div>
       <div class="desk-sec news-list" id="newsPanel"></div>
     </div>
 
-    <div>
-      <div class="sec-hdr"><span>DATA ROUTER &amp; AUDIT LOG</span><span>STATUS</span></div>
+    <div class="audit-section" id="auditSection">
+      <div class="sec-hdr"><span>DATA ROUTER &amp; AUDIT LOG</span><span class="audit-tools"><span>STATUS</span><button type="button" class="btn audit-toggle" id="auditToggle" aria-controls="logPanel" aria-expanded="false" onclick="toggleAuditSize()">EXPAND</button></span></div>
       <div class="desk-sec" id="logPanel" style="font-size:0.68rem;color:var(--muted);max-height:8rem;overflow-y:auto;"></div>
     </div>
   </div>
@@ -650,12 +668,26 @@ const UNIVERSE = [
 ];
 
 const NEWS_WIRE = [
-  { tag: 'MACRO // RATES', time: 'DESK WIRE', sym: 'ALL', title: 'Global rates desks monitor Fed & RBA policy rate differentials and sovereign curve steepening.' },
-  { tag: 'ASX // CONSUMER', time: 'DESK WIRE', sym: 'TWE', title: 'Treasury Wine Estates (ASX:TWE) tracked for Asian channel demand and Penfolds margin resilience.' },
-  { tag: 'FX // ASIA CROSS', time: 'DESK WIRE', sym: 'AUD/HKD', title: 'AUD/HKD cross reflects RBA-HKMA rate spread and commodity export flows.' },
-  { tag: 'HKEX // TECH', time: 'DESK WIRE', sym: '0700', title: 'Tencent Holdings (HKEX:700) Southbound Stock Connect flow and share buyback cadence monitored.' },
-  { tag: 'US // TECH', time: 'DESK WIRE', sym: 'AAPL', title: 'Institutional desks track 10/21 EMA handle support and 50/200 SMA trend alignment.' }
+ {tag:'MACRO // RATES',sym:'ALL',title:'Federal Reserve and RBA policy outlook, US Treasury yields',query:'Federal Reserve RBA interest rates US Treasury yields'},
+ {tag:'ASX // CONSUMER',sym:'TWE',title:'Treasury Wine Estates: Asian demand and Penfolds',query:'Treasury Wine Estates ASX TWE Penfolds China'},
+ {tag:'FX // ASIA CROSS',sym:'AUD/HKD',title:'AUD/HKD: RBA, HKMA and currency market news',query:'Australian dollar Hong Kong dollar RBA HKMA exchange rates'},
+ {tag:'HKEX // TECH',sym:'0700',title:'Tencent: earnings, share buybacks and Stock Connect',query:'Tencent Hong Kong shares earnings buybacks Stock Connect'},
+ {tag:'US // TECH',sym:'AAPL',title:'Apple: earnings, announcements and market coverage',query:'Apple AAPL stock earnings company news'},
+ {tag:'CHINA // ECONOMY',sym:'ALL',title:'China economic outlook, RMB and policy developments',query:'China economy PBOC renminbi policy outlook'},
+ {tag:'CREDIT // BANKS',sym:'ALL',title:'Bank credit ratings, funding and liquidity developments',query:'global banks credit ratings funding liquidity'},
+ {tag:'COMMODITIES // ENERGY',sym:'ALL',title:'Oil, gold and commodity market developments',query:'oil gold commodity market news'},
+ {tag:'GLOBAL // MARKETS',sym:'ALL',title:'Global equities, bonds and currency market coverage',query:'global stock bond currency markets'}
 ];
+function newsSearchURL(query){return 'https://news.google.com/search?q='+encodeURIComponent(query)+'&hl=en-HK&gl=HK&ceid=HK%3Aen';}
+function toggleAuditSize(){const box=document.getElementById('auditSection'),btn=document.getElementById('auditToggle');const expanded=box.classList.toggle('expanded');btn.setAttribute('aria-expanded',String(expanded));btn.textContent=expanded?'COMPACT':'EXPAND';}
+function renderNewsLinks(asset){
+ const panel=document.getElementById('newsPanel');const key=asset.exch+':'+asset.code;if(panel.dataset.newsKey===key)return;panel.dataset.newsKey=key;panel.replaceChildren();
+ const name=asset.name||asset.code;
+ const topics=[{tag:'SELECTED INSTRUMENT',title:name+' | Latest coverage',query:name+' '+asset.code+' financial markets',current:true},...NEWS_WIRE.filter(n=>n.sym===asset.code),...NEWS_WIRE.filter(n=>n.sym!==asset.code)];
+ for(const n of topics){const a=document.createElement('a');a.className='news-item'+(n.current?' news-current':'');a.href=newsSearchURL(n.query);a.target='_blank';a.rel='noopener noreferrer';const meta=document.createElement('div');meta.className='news-meta';meta.textContent=n.tag;const title=document.createElement('div');title.className='news-title';title.textContent=n.title;const source=document.createElement('span');source.className='news-source';source.textContent='View related news on Google News \u2197';a.append(meta,title,source);panel.append(a);}
+ panel.scrollTop=0;
+}
+
 
 const TD_CACHE = new Map();
   let tdCooldown=0;
@@ -1396,13 +1428,7 @@ function renderSidePanels(asset, stats) {
     renderDepthAndMetrics(asset, null);
   }
 
-  const sortedNews = [
-    ...NEWS_WIRE.filter(n => n.sym === asset.code),
-    ...NEWS_WIRE.filter(n => n.sym !== asset.code)
-  ];
-  document.getElementById('newsPanel').innerHTML = sortedNews.map(n =>
-    '<div class="news-item"><div class="news-meta">' + n.tag + ' • ' + n.time + '</div><div class="news-title">' + n.title + '</div></div>'
-  ).join('');
+  renderNewsLinks(asset);
 }
 
 function renderDepthAndMetrics(asset, last) {
