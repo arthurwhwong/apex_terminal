@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>APEX // Institutional Multi-Asset Terminal</title>
+<style>
+  :root {
+    --bg: #070a0f;
+    --panel: #0d121a;
+    --panel-2: #131a26;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --muted: #8b9bb4;
+    --amber: #f59e0b;
+    --cyan: #06b6d4;
+    --green: #10b981;
+    --red: #ef4444;
+    --purple: #a855f7;
+    --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* Fluid Root Scaling Across Laptop, 1080p, 1440p & 4K Displays */
+  html {
+    font-size: clamp(11px, 0.72vw + 0.25vh, 16px);
+  }
+  @media (max-width: 1024px) {
+    html { font-size: clamp(12px, 1.4vw, 15px); }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow-x: hidden;
+  }
+
+  #errBanner {
+    display: none;
+    background: #450a0a;
+    border-bottom: 1px solid var(--red);
+    color: #fecaca;
+    padding: 0.5rem 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  /* Top Navigation Bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.55rem 1rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.08);
+    padding: 0.35rem 0.7rem;
+    border-radius: 0.25rem;
+  }
+  .brand-dot {
+    width: 0.5rem; height: 0.5rem; border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 0.5rem var(--amber);
+  }
+  .search-wrap {
+    display: flex;
+    flex: 1;
+    min-width: 16rem;
+    max-width: 40rem;
+    gap: 0.4rem;
+  }
+  .search-wrap input {
+    flex: 1;
+    background: #05080c;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.42rem 0.7rem;
+    border-radius: 0.25rem;
+    outline: none;
+  }
+  .search-wrap input::placeholder {
+    text-transform: none;
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+  .search-wrap input:focus { border-color: var(--amber); }
+
+  .btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.38rem 0.7rem;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    transition: 0.12s;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--amber); color: var(--amber); }
+  .btn-amber { background: rgba(245,158,11,0.15); border-color: var(--amber); color: var(--amber); }
+
+  .feed-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    background: #05080c;
+    border: 1px solid var(--border);
+    padding: 0.35rem 0.7rem;
+    border-radius: 0.25rem;
+  }
+  .status-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--green); }
+
+  /* Exchange Ticker Syntax Guide */
+  .syntax-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.42rem 1rem;
+    background: #0a0f17;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .chip {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.2rem;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .chip:hover { border-color: var(--cyan); color: var(--cyan); }
+  .chip span { color: var(--cyan); font-weight: 700; }
+
+  /* Responsive Multi-Resolution 3-Column Bloomberg Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(16.5rem, 20.5rem) minmax(0, 1fr) minmax(19.5rem, 24.5rem);
+    min-height: calc(100vh - 5.6rem);
+  }
+  @media (max-width: 1180px) {
+    .grid { grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr); }
+    .right-col {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+      border-top: 1px solid var(--border);
+    }
+  }
+  @media (max-width: 780px) {
+    .grid { grid-template-columns: 1fr; }
+    .center-col { order: -1; }
+    .right-col { display: flex; flex-direction: column; }
+  }
+
+  .col {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .col:last-child { border-right: none; }
+
+  .sec-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.48rem 0.85rem;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--amber);
+    letter-spacing: 0.03em;
+  }
+
+  /* Left Watchlist & Macro Curve */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    padding: 0.55rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: #070a0f;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.22rem 0.45rem;
+    border-radius: 0.2rem;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--amber);
+    color: #000;
+    border-color: var(--amber);
+    font-weight: 700;
+  }
+  .wl-list {
+    overflow-y: auto;
+    max-height: 52vh;
+    border-bottom: 1px solid var(--border);
+  }
+  .wl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.48rem 0.85rem;
+    border-bottom: 1px solid rgba(30,41,59,0.55);
+    cursor: pointer;
+    font-family: var(--font-mono);
+  }
+  .wl-row:hover { background: rgba(255,255,255,0.03); }
+  .wl-row.active { background: rgba(245,158,11,0.12); border-left: 0.22rem solid var(--amber); }
+  .wl-sym { font-weight: 700; font-size: 0.84rem; color: #fff; }
+  .wl-sub { font-size: 0.68rem; color: var(--muted); }
+  .wl-px { text-align: right; font-size: 0.84rem; font-weight: 600; }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+
+  /* Interactive Yield Curve Box */
+  .curve-box {
+    position: relative;
+    padding: 0.7rem 0.85rem;
+    font-family: var(--font-mono);
+  }
+  .curve-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.65rem;
+    height: 5.4rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+  }
+  .c-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    cursor: pointer;
+    padding: 0.15rem;
+    border-radius: 0.2rem;
+    transition: background 0.12s;
+  }
+  .c-col:hover { background: rgba(6, 182, 212, 0.12); }
+  .c-bar {
+    width: 100%;
+    background: linear-gradient(180deg, var(--cyan), rgba(6,182,212,0.22));
+    border: 1px solid var(--cyan);
+    border-radius: 0.15rem 0.15rem 0 0;
+  }
+  .c-col:hover .c-bar {
+    background: linear-gradient(180deg, var(--amber), rgba(245,158,11,0.25));
+    border-color: var(--amber);
+  }
+  .c-val { font-size: 0.7rem; color: #fff; font-weight: 700; }
+  .c-lbl { font-size: 0.7rem; color: var(--muted); }
+
+  .curve-tooltip {
+    display: none;
+    position: absolute;
+    left: 0.85rem;
+    right: 0.85rem;
+    bottom: calc(100% - 0.3rem);
+    background: rgba(10, 15, 23, 0.97);
+    border: 1px solid var(--cyan);
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.72rem;
+    color: var(--text);
+    box-shadow: 0 0.5rem 1.2rem rgba(0, 0, 0, 0.75);
+    z-index: 25;
+    pointer-events: none;
+  }
+
+  /* Center Quote, Chart & Base/Breakout Engine */
+  .center-col { background: var(--bg); }
+  .quote-hdr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding: 0.8rem 1.1rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .q-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .q-sym { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 800; color: #fff; }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.15rem 0.48rem;
+    border-radius: 0.2rem;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--cyan);
+  }
+  .badge-src { border-color: rgba(16,185,129,0.4); color: var(--green); background: rgba(16,185,129,0.08); }
+  .q-name { color: var(--muted); font-size: 0.82rem; margin-top: 0.2rem; }
+  .q-price-box { text-align: right; font-family: var(--font-mono); }
+  .q-price { font-size: 1.5rem; font-weight: 800; color: #fff; }
+  .q-chg { font-size: 0.84rem; font-weight: 700; margin-left: 0.4rem; }
+  .q-ohlc { font-size: 0.76rem; color: var(--muted); margin-top: 0.2rem; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.48rem 1.1rem;
+    background: #0b0f17;
+    border-bottom: 1px solid var(--border);
+  }
+  .tf-group, .ma-group { display: flex; flex-wrap: wrap; gap: 0.28rem; }
+  .tf-btn, .ma-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.26rem 0.5rem;
+    border-radius: 0.2rem;
+    cursor: pointer;
+  }
+  .tf-btn.active { background: var(--amber); color: #000; border-color: var(--amber); font-weight: 700; }
+  .ma-btn.on-10 { border-color: var(--cyan); color: var(--cyan); background: rgba(6,182,212,0.1); }
+  .ma-btn.on-21 { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,0.1); }
+  .ma-btn.on-50 { border-color: var(--purple); color: var(--purple); background: rgba(168,85,247,0.1); }
+  .ma-btn.on-200 { border-color: var(--red); color: var(--red); background: rgba(239,68,68,0.1); }
+  .ma-btn.on-base { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.1); }
+
+  .telemetry-strip {
+    padding: 0.42rem 1.1rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: #070a0f;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: clamp(21rem, 45vh, 36rem);
+    background: #06090e;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Floating Hover Tooltip Card */
+  .chart-tooltip {
+    display: none;
+    position: absolute;
+    pointer-events: none;
+    z-index: 20;
+    background: rgba(10, 15, 23, 0.96);
+    border: 1px solid var(--amber);
+    border-radius: 0.28rem;
+    padding: 0.55rem 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--text);
+    box-shadow: 0 0.5rem 1.6rem rgba(0, 0, 0, 0.75);
+    min-width: 12.5rem;
+  }
+  .tt-hdr {
+    color: var(--amber);
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.28rem;
+    margin-bottom: 0.35rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.7rem;
+  }
+  .tt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.1rem 0;
+  }
+  .tt-k { color: var(--muted); }
+
+  /* Base & Breakout Engine */
+  .base-box {
+    padding: 0.8rem 1.1rem;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    flex: 1;
+  }
+  .base-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.55rem;
+    margin-top: 0.55rem;
+  }
+  .metric-card {
+    background: #070a0f;
+    border: 1px solid var(--border);
+    padding: 0.48rem 0.7rem;
+    border-radius: 0.25rem;
+    font-family: var(--font-mono);
+  }
+  .m-lbl { font-size: 0.68rem; color: var(--muted); }
+  .m-val { font-size: 0.84rem; font-weight: 700; margin-top: 0.15rem; }
+  .base-notes {
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.7rem;
+    background: #070a0f;
+    border-left: 0.22rem solid var(--green);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  /* Right Desk Panels */
+  .desk-sec { padding: 0.62rem 0.85rem; border-bottom: 1px solid var(--border); font-family: var(--font-mono); }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.22rem 0;
+    font-size: 0.76rem;
+    border-bottom: 1px dashed rgba(30,41,59,0.55);
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font-weight: 600; color: var(--text); }
+
+  .l2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+  .l2-row {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.7rem;
+    margin-bottom: 0.15rem;
+    border-radius: 0.15rem;
+    overflow: hidden;
+  }
+  .l2-bar-ask { position: absolute; right: 0; top: 0; bottom: 0; background: rgba(239,68,68,0.16); z-index: 0; }
+  .l2-bar-bid { position: absolute; right: 0; top: 0; bottom: 0; background: rgba(16,185,129,0.16); z-index: 0; }
+  .l2-row span { position: relative; z-index: 1; }
+  .tape-box { max-height: 8.5rem; overflow-y: auto; border-left: 1px solid var(--border); padding-left: 0.55rem; }
+  .tape-row { display: flex; justify-content: space-between; font-size: 0.7rem; padding: 0.15rem 0; border-bottom: 1px solid rgba(30,41,59,0.35); }
+
+  .news-list { max-height: 15.5rem; overflow-y: auto; }
+  .news-item {
+    padding: 0.48rem 0;
+    border-bottom: 1px solid rgba(30,41,59,0.65);
+    font-family: var(--font-sans);
+  }
+  .news-item:last-child { border-bottom: none; }
+  .news-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--amber); margin-bottom: 0.15rem; }
+  .news-title { font-size: 0.8rem; color: var(--text); font-weight: 600; }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    align-items: center;
+    justify-content: center;
+    z-index: 99;
+  }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--amber);
+    border-radius: 0.35rem;
+    width: 92%;
+    max-width: 30rem;
+    padding: 1.1rem;
+    font-family: var(--font-mono);
+  }
+  .modal h3 { color: var(--amber); font-size: 0.95rem; margin-bottom: 0.55rem; }
+  .modal p { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.7rem; font-family: var(--font-sans); }
+  .modal input {
+    width: 100%;
+    padding: 0.55rem;
+    background: #05080c;
+    border: 1px solid var(--border);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    margin-bottom: 0.85rem;
+    border-radius: 0.25rem;
+  }
+</style>
+</head>
+<body>
+
+<div id="errBanner"></div>
+
+<!-- Top Navigation -->
+<div class="topbar">
+  <div class="brand"><span class="brand-dot"></span>APEX // TERMINAL</div>
+  <div class="search-wrap">
+    <input id="tickerInput" type="text" autocomplete="off" spellcheck="false"
+           placeholder="Search ticker (auto-CAPS): AAPL, TWE.AX, 0700.HK, AUD/HKD, US10Y..."
+           oninput="this.value = this.value.toUpperCase()" />
+    <button class="btn btn-amber" onclick="handleSearch()">LOAD</button>
+  </div>
+  <div class="feed-status">
+    <span class="status-dot" id="feedDot"></span>
+    <span id="feedText">FAILOVER ROUTER READY</span>
+    <button class="btn" onclick="openApiModal()">TWELVE DATA KEY</button>
+    <button class="btn" onclick="simulateFailover()">TEST FAILOVER</button>
+  </div>
+</div>
+
+<!-- Exchange Syntax Guide -->
+<div class="syntax-bar">
+  <span>EXCHANGE FORMATS:</span>
+  <div class="chip" onclick="selectSymbol('AAPL')">US: <span>AAPL</span></div>
+  <div class="chip" onclick="selectSymbol('TWE.AX')">ASX: <span>TWE.AX</span></div>
+  <div class="chip" onclick="selectSymbol('0700.HK')">HKEX: <span>0700.HK</span></div>
+  <div class="chip" onclick="selectSymbol('SHEL.L')">LSE: <span>SHEL.L</span></div>
+  <div class="chip" onclick="selectSymbol('7203.T')">TSE: <span>7203.T</span></div>
+  <div class="chip" onclick="selectSymbol('AUD/HKD')">FX: <span>AUD/HKD</span></div>
+  <div class="chip" onclick="selectSymbol('EUR/USD')">FX: <span>EUR/USD</span></div>
+  <div class="chip" onclick="selectSymbol('US10Y')">BOND: <span>US10Y</span></div>
+  <div class="chip" onclick="selectSymbol('XAU/USD')">GOLD: <span>XAU/USD</span></div>
+  <div class="chip" onclick="selectSymbol('BTC/USD')">CRYPTO: <span>BTC/USD</span></div>
+</div>
+
+<!-- Main 3-Column Bloomberg Workspace -->
+<div class="grid">
+  <!-- LEFT COLUMN -->
+  <div class="col">
+    <div class="sec-hdr">
+      <span>MULTI-ASSET MONITOR</span>
+      <span id="wlCount">0 ITEMS</span>
+    </div>
+    <div class="tabs" id="marketTabs">
+      <button class="tab active" data-filter="ALL" onclick="setFilter('ALL')">ALL</button>
+      <button class="tab" data-filter="US" onclick="setFilter('US')">US</button>
+      <button class="tab" data-filter="HKEX" onclick="setFilter('HKEX')">HKEX</button>
+      <button class="tab" data-filter="ASX" onclick="setFilter('ASX')">ASX</button>
+      <button class="tab" data-filter="GLOBAL" onclick="setFilter('GLOBAL')">GLOBAL</button>
+      <button class="tab" data-filter="FX" onclick="setFilter('FX')">FX</button>
+      <button class="tab" data-filter="BONDS" onclick="setFilter('BONDS')">BONDS</button>
+      <button class="tab" data-filter="CMDTY" onclick="setFilter('CMDTY')">CMDTY/CRYPTO</button>
+    </div>
+    <div class="wl-list" id="watchlistContainer"></div>
+
+    <div class="sec-hdr"><span>US TREASURY YIELD CURVE</span><span>2s10s +17.5 bps</span></div>
+    <div class="curve-box" onmouseleave="hideCurveTip()">
+      <div class="curve-tooltip" id="curveTooltip"></div>
+      <div style="font-size:0.68rem;color:var(--muted);">HOVER TENOR BAR FOR CURVE TELEMETRY</div>
+      <div class="curve-bars">
+        <div class="c-col" onmouseenter="showCurveTip('US 2Y NOTE','4.210%','+1.8 bps','1.91 yrs')" onclick="selectSymbol('US02Y')">
+          <div class="c-val">4.21%</div><div class="c-bar" style="height:2.5rem;"></div><div class="c-lbl">2Y</div>
+        </div>
+        <div class="c-col" onmouseenter="showCurveTip('US 5Y NOTE','4.260%','+2.4 bps','4.52 yrs')">
+          <div class="c-val">4.26%</div><div class="c-bar" style="height:2.85rem;"></div><div class="c-lbl">5Y</div>
+        </div>
+        <div class="c-col" onmouseenter="showCurveTip('US 10Y BENCHMARK','4.385%','+3.2 bps','8.12 yrs')" onclick="selectSymbol('US10Y')">
+          <div class="c-val">4.39%</div><div class="c-bar" style="height:3.4rem;"></div><div class="c-lbl">10Y</div>
+        </div>
+        <div class="c-col" onmouseenter="showCurveTip('US 30Y LONG BOND','4.630%','+4.1 bps','16.45 yrs')">
+          <div class="c-val">4.63%</div><div class="c-bar" style="height:4.1rem;"></div><div class="c-lbl">30Y</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER COLUMN -->
+  <div class="col center-col">
+    <div class="quote-hdr">
+      <div>
+        <div class="q-title">
+          <span class="q-sym" id="qSym">AAPL</span>
+          <span class="badge" id="qExch">NASDAQ // USD</span>
+          <span class="badge" id="qType">EQUITY</span>
+          <span class="badge badge-src" id="qSource">CALIBRATED BASELINE</span>
+        </div>
+        <div class="q-name" id="qName">Apple Inc.</div>
+      </div>
+      <div class="q-price-box">
+        <div>
+          <span class="q-price" id="qPrice">US$248.20</span>
+          <span class="q-chg up" id="qChg">+US$0.00 (+0.00%)</span>
+        </div>
+        <div class="q-ohlc" id="qOhlc">O: US$248.20  H: US$248.20  L: US$248.20</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tf-group" id="tfGroup">
+        <button class="tf-btn" data-tf="15m" onclick="setTimeframe('15m')">15m</button>
+        <button class="tf-btn" data-tf="1H" onclick="setTimeframe('1H')">1H</button>
+        <button class="tf-btn active" data-tf="1D" onclick="setTimeframe('1D')">1D</button>
+        <button class="tf-btn" data-tf="5D" onclick="setTimeframe('5D')">5D</button>
+        <button class="tf-btn" data-tf="1M" onclick="setTimeframe('1M')">1M</button>
+        <button class="tf-btn" data-tf="3M" onclick="setTimeframe('3M')">3M</button>
+        <button class="tf-btn" data-tf="6M" onclick="setTimeframe('6M')">6M</button>
+        <button class="tf-btn" data-tf="YTD" onclick="setTimeframe('YTD')">YTD</button>
+        <button class="tf-btn" data-tf="1Y" onclick="setTimeframe('1Y')">1Y</button>
+        <button class="tf-btn" data-tf="1W" onclick="setTimeframe('1W')">1W (BASE)</button>
+      </div>
+      <div class="ma-group">
+        <button class="ma-btn on-10" id="btnMa10" onclick="toggleMA('ma10')">10 EMA</button>
+        <button class="ma-btn on-21" id="btnMa21" onclick="toggleMA('ma21')">21 EMA</button>
+        <button class="ma-btn on-50" id="btnMa50" onclick="toggleMA('ma50')">50 SMA</button>
+        <button class="ma-btn on-200" id="btnMa200" onclick="toggleMA('ma200')">200 SMA</button>
+        <button class="ma-btn on-base" id="btnBase" onclick="toggleMA('base')">BASE OVERLAY</button>
+      </div>
+    </div>
+
+    <div class="telemetry-strip" id="telemetryStrip">
+      <span>HOVER OVER CHART FOR FLOATING POPUP &amp; CROSSHAIR TELEMETRY</span>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="chartCanvas"></canvas>
+      <div class="chart-tooltip" id="chartTooltip"></div>
+    </div>
+
+    <div class="base-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.76rem;">
+        <span style="color:var(--green);font-weight:700;">BASE &amp; BREAKOUT STRUCTURE ENGINE (1D SWING / 1W CUP-WITH-HANDLE)</span>
+        <span id="baseStatus" style="color:var(--amber);font-weight:700;">STAGE 2 CONSOLIDATION</span>
+      </div>
+      <div class="base-grid">
+        <div class="metric-card"><div class="m-lbl">PATTERN / DURATION</div><div class="m-val" id="bPattern">Daily Swing Handle</div></div>
+        <div class="metric-card"><div class="m-lbl">CUP DEPTH / R:R</div><div class="m-val" id="bDepth">14.2% // 3.1R</div></div>
+        <div class="metric-card"><div class="m-lbl">BREAKOUT PIVOT</div><div class="m-val up" id="bPivot">--</div></div>
+        <div class="metric-card"><div class="m-lbl">HANDLE (10/21 EMA)</div><div class="m-val" style="color:var(--amber);" id="bHandle">--</div></div>
+        <div class="metric-card"><div class="m-lbl">INVALIDATION STOP</div><div class="m-val dn" id="bStop">--</div></div>
+        <div class="metric-card"><div class="m-lbl">200 SMA / 50 SMA</div><div class="m-val up" id="bTrend200">--</div></div>
+      </div>
+      <div class="base-notes" id="baseNotes">
+        Structure: Price consolidating tightly along rising 10/21 EMA above 50 SMA support; 200 SMA trending higher beneath base.
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="col right-col">
+    <div>
+      <div class="sec-hdr"><span>LEVEL II BOOK &amp; TIME/SALES TAPE</span><span>ECN DEPTH</span></div>
+      <div class="desk-sec">
+        <div class="l2-grid">
+          <div id="l2BookPanel"></div>
+          <div class="tape-box" id="tapePanel"></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><span>FUNDAMENTALS &amp; DESK METRICS</span><span id="deskMode">EQUITY</span></div>
+      <div class="desk-sec" id="metricsPanel"></div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><span>APEX DESK WIRE (LIVE HEADLINES)</span><span>REAL-TIME</span></div>
+      <div class="desk-sec news-list" id="newsPanel"></div>
+    </div>
+
+    <div>
+      <div class="sec-hdr"><span>DATA ROUTER &amp; AUDIT LOG</span><span>STATUS</span></div>
+      <div class="desk-sec" id="logPanel" style="font-size:0.68rem;color:var(--muted);max-height:8rem;overflow-y:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Twelve Data API Key Modal -->
+<div class="modal-bg" id="apiModal">
+  <div class="modal">
+    <h3>TWELVE DATA API CONFIGURATION</h3>
+    <p>Enter your Twelve Data API key. When rate limits or credits are reached, the terminal automatically fails over to Yahoo Finance CORS relays and Calibrated Baselines without leaving this page.</p>
+    <input id="apiKeyInput" type="text" placeholder="Paste Twelve Data API key..." />
+    <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+      <button class="btn" onclick="closeApiModal()">CANCEL</button>
+      <button class="btn btn-amber" onclick="saveApiKey()">SAVE KEY</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.onerror = function(msg, url, line) {
+  const b = document.getElementById('errBanner');
+  if (b) {
+    b.style.display = 'block';
+    b.textContent = 'TERMINAL RUNTIME ERROR (Line ' + line + '): ' + msg;
+  }
+};
+
+const UNIVERSE = [
+  { sym: 'AAPL', name: 'Apple Inc.', market: 'US', exch: 'NASDAQ', type: 'EQUITY', ccy: 'USD', prefix: 'US$', dec: 2, base: 248.20, mcap: 'US$3.76T', pe: '33.4x', div: '0.42%', range52: 'US$196.00 - US$252.40', sector: 'Technology' },
+  { sym: 'NVDA', name: 'NVIDIA Corporation', market: 'US', exch: 'NASDAQ', type: 'EQUITY', ccy: 'USD', prefix: 'US$', dec: 2, base: 142.80, mcap: 'US$3.49T', pe: '44.1x', div: '0.03%', range52: 'US$90.69 - US$152.89', sector: 'Semiconductors' },
+  { sym: 'MSFT', name: 'Microsoft Corporation', market: 'US', exch: 'NASDAQ', type: 'EQUITY', ccy: 'USD', prefix: 'US$', dec: 2, base: 438.50, mcap: 'US$3.26T', pe: '35.2x', div: '0.75%', range52: 'US$385.58 - US$468.35', sector: 'Enterprise Software' },
+  { sym: 'TWE.AX', name: 'Treasury Wine Estates Ltd', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, base: 6.30, mcap: 'A$5.12B', pe: '-4.7x', div: '0.00%', range52: 'A$3.34 - A$6.54', sector: 'Consumer Staples / Wine' },
+  { sym: 'BHP.AX', name: 'BHP Group Limited', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, base: 41.20, mcap: 'A$208.9B', pe: '14.8x', div: '5.10%', range52: 'A$38.28 - A$46.40', sector: 'Materials / Mining' },
+  { sym: 'CBA.AX', name: 'Commonwealth Bank of Australia', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, base: 154.60, mcap: 'A$258.7B', pe: '26.4x', div: '3.05%', range52: 'A$118.40 - A$161.20', sector: 'Financials / Banking' },
+  { sym: '0700.HK', name: 'Tencent Holdings Limited', market: 'HKEX', exch: 'HKEX', type: 'EQUITY', ccy: 'HKD', prefix: 'HK$', dec: 2, base: 418.40, mcap: 'HK$3.88T', pe: '19.6x', div: '0.82%', range52: 'HK$298.00 - HK$482.40', sector: 'Interactive Media' },
+  { sym: '9988.HK', name: 'Alibaba Group Holding Ltd', market: 'HKEX', exch: 'HKEX', type: 'EQUITY', ccy: 'HKD', prefix: 'HK$', dec: 2, base: 88.65, mcap: 'HK$1.69T', pe: '15.2x', div: '1.12%', range52: 'HK$68.40 - HK$118.70', sector: 'E-Commerce / Cloud' },
+  { sym: '1299.HK', name: 'AIA Group Limited', market: 'HKEX', exch: 'HKEX', type: 'EQUITY', ccy: 'HKD', prefix: 'HK$', dec: 2, base: 58.90, mcap: 'HK$642.0B', pe: '13.9x', div: '2.85%', range52: 'HK$46.25 - HK$74.50', sector: 'Life Insurance' },
+  { sym: 'SHEL.L', name: 'Shell plc', market: 'GLOBAL', exch: 'LSE', type: 'EQUITY', ccy: 'GBP', prefix: '£', dec: 2, base: 25.40, mcap: '£158.4B', pe: '9.8x', div: '4.15%', range52: '£23.80 - £29.60', sector: 'Integrated Energy' },
+  { sym: '7203.T', name: 'Toyota Motor Corporation', market: 'GLOBAL', exch: 'TSE', type: 'EQUITY', ccy: 'JPY', prefix: '¥', dec: 0, base: 2745, mcap: '¥43.2T', pe: '9.4x', div: '2.90%', range52: '¥2,380 - ¥3,891', sector: 'Automotive' },
+  { sym: 'SAP.DE', name: 'SAP SE', market: 'GLOBAL', exch: 'XETRA', type: 'EQUITY', ccy: 'EUR', prefix: '€', dec: 2, base: 236.80, mcap: '€276.1B', pe: '38.5x', div: '0.95%', range52: '€168.40 - €244.90', sector: 'Enterprise Cloud' },
+  { sym: 'AUD/HKD', name: 'Australian Dollar / Hong Kong Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'HKD', prefix: '', dec: 4, base: 5.0602, pip: '1.2 pips', carry: '+0.45%', range52: '4.8820 - 5.3410', sector: 'G10 / Asia Cross' },
+  { sym: 'EUR/USD', name: 'Euro / US Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'USD', prefix: '', dec: 4, base: 1.0540, pip: '0.6 pips', carry: '-1.35%', range52: '1.0332 - 1.1214', sector: 'G10 Major' },
+  { sym: 'USD/JPY', name: 'US Dollar / Japanese Yen', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'JPY', prefix: '', dec: 3, base: 153.400, pip: '0.8 pips', carry: '+3.85%', range52: '139.580 - 161.950', sector: 'G10 Major' },
+  { sym: 'USD/HKD', name: 'US Dollar / Hong Kong Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'HKD', prefix: '', dec: 4, base: 7.7765, pip: '0.5 pips', carry: '+0.10%', range52: '7.7620 - 7.8350', sector: 'Linked Exchange Band' },
+  { sym: 'AUD/USD', name: 'Australian Dollar / US Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'USD', prefix: '', dec: 4, base: 0.6507, pip: '0.9 pips', carry: '+0.15%', range52: '0.6348 - 0.6942', sector: 'G10 Commodity FX' },
+  { sym: 'US10Y', name: 'US Treasury 10-Year Yield', market: 'BONDS', exch: 'US GOVT', type: 'BOND', ccy: 'YLD', prefix: '', dec: 3, suffix: '%', base: 4.385, dur: '8.12 yrs', bps: '+3.2 bps', range52: '3.620% - 4.735%', sector: 'Sovereign Benchmark' },
+  { sym: 'US02Y', name: 'US Treasury 2-Year Yield', market: 'BONDS', exch: 'US GOVT', type: 'BOND', ccy: 'YLD', prefix: '', dec: 3, suffix: '%', base: 4.210, dur: '1.91 yrs', bps: '+1.8 bps', range52: '3.540% - 5.045%', sector: 'Front-End Policy' },
+  { sym: 'HK10Y', name: 'HK Exchange Fund 10Y Note', market: 'BONDS', exch: 'HKMA', type: 'BOND', ccy: 'YLD', prefix: '', dec: 3, suffix: '%', base: 3.840, dur: '8.35 yrs', bps: '-1.5 bps', range52: '3.180% - 4.190%', sector: 'HKD Sovereign' },
+  { sym: 'AU10Y', name: 'Australian Govt 10-Year Bond', market: 'BONDS', exch: 'ASX/AOFM', type: 'BOND', ccy: 'YLD', prefix: '', dec: 3, suffix: '%', base: 4.415, dur: '8.05 yrs', bps: '+2.4 bps', range52: '3.810% - 4.680%', sector: 'AUD Sovereign' },
+  { sym: 'XAU/USD', name: 'Spot Gold (Troy Oz)', market: 'CMDTY', exch: 'SPOT', type: 'CMDTY', ccy: 'USD', prefix: 'US$', dec: 2, base: 2665.40, mcap: 'PRECIOUS METAL', pe: 'N/A', div: 'N/A', range52: 'US$2,015 - US$2,790', sector: 'Precious Metals' },
+  { sym: 'WTI/USD', name: 'WTI Crude Oil Spot', market: 'CMDTY', exch: 'NYMEX', type: 'CMDTY', ccy: 'USD', prefix: 'US$', dec: 2, base: 69.85, mcap: 'ENERGY BENCHMARK', pe: 'N/A', div: 'N/A', range52: 'US$65.27 - US$87.67', sector: 'Energy' },
+  { sym: 'BTC/USD', name: 'Bitcoin Spot', market: 'CMDTY', exch: 'CRYPTO', type: 'CRYPTO', ccy: 'USD', prefix: 'US$', dec: 2, base: 98450.00, mcap: 'US$1.95T', pe: 'N/A', div: 'N/A', range52: 'US$41,800 - US$103,900', sector: 'Digital Assets' }
+];
+
+const NEWS_WIRE = [
+  { tag: 'MACRO // RATES', time: '16:28 HKT', sym: 'ALL', title: 'Global rates desks position ahead of Fed & RBA policy guidance; US10Y holds near 4.39%.' },
+  { tag: 'ASX // CONSUMER', time: '15:52 HKT', sym: 'TWE.AX', title: 'Treasury Wine Estates (TWE.AX) consolidates near 52-week highs at A$6.30 on Penfolds Asian channel demand.' },
+  { tag: 'FX // ASIA CROSS', time: '15:18 HKT', sym: 'AUD/HKD', title: 'AUD/HKD holds steady around 5.0600 handle as HKMA aggregate balance remains ample and AUD tracks commodities.' },
+  { tag: 'HKEX // TECH', time: '14:40 HKT', sym: '0700.HK', title: 'Tencent (0700.HK) continues daily share buyback program; Southbound Stock Connect inflows remain positive.' },
+  { tag: 'US // TECH', time: '13:15 HKT', sym: 'AAPL', title: 'Institutional desks highlight tight handle consolidation above 21-day EMA across mega-cap US equities.' },
+  { tag: 'COMMODITIES', time: '11:45 HKT', sym: 'XAU/USD', title: 'Spot gold (XAU/USD) supported above US$2,660/oz amid central bank reserve diversification.' }
+];
+
+const USD_RATES = { USD: 1, HKD: 7.7765, AUD: 1.5368, EUR: 0.9488, GBP: 0.7890, JPY: 153.40, SGD: 1.3420, CAD: 1.4150, CNH: 7.2650 };
+const DATA_CACHE = new Map();
+let activeReqId = 0;
+let proxyCooldownUntil = 0;
+
+let state = {
+  filter: 'ALL',
+  symbol: 'AAPL',
+  timeframe: '1D',
+  show: { ma10: true, ma21: true, ma50: true, ma200: true, base: true },
+  apiKey: localStorage.getItem('apex_td_key') || '',
+  forceFailover: false,
+  bars: [],
+  visCache: [],
+  levelsCache: null,
+  chartGeo: null,
+  hoverIdx: -1,
+  hoverY: null,
+  sourceUsed: 'CALIBRATED BASELINE'
+};
+
+function showCurveTip(title, yld, bps, dur) {
+  const tip = document.getElementById('curveTooltip');
+  if (!tip) return;
+  tip.innerHTML =
+    '<div style="color:var(--cyan);font-weight:700;margin-bottom:0.2rem;">' + title + '</div>' +
+    '<div style="display:flex;justify-content:space-between;"><span>YIELD: <b>' + yld + '</b></span><span class="up">' + bps + '</span></div>' +
+    '<div style="color:var(--muted);margin-top:0.15rem;">MOD DURATION: ' + dur + ' • CLICK TO CHART</div>';
+  tip.style.display = 'block';
+}
+function hideCurveTip() {
+  const tip = document.getElementById('curveTooltip');
+  if (tip) tip.style.display = 'none';
+}
+
+function logAudit(msg) {
+  const panel = document.getElementById('logPanel');
+  if (!panel) return;
+  const ts = new Date().toTimeString().slice(0, 8);
+  const div = document.createElement('div');
+  div.style.marginBottom = '0.25rem';
+  div.textContent = '[' + ts + '] ' + msg;
+  panel.prepend(div);
+  while (panel.children.length > 35) panel.removeChild(panel.lastChild);
+}
+
+function fmtVal(asset, val) {
+  if (val == null || isNaN(val)) return '--';
+  return (asset.prefix || '') + Number(val).toFixed(asset.dec) + (asset.suffix || '');
+}
+
+function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(id));
+}
+
+function getOrCreateAsset(rawInput) {
+  let clean = (rawInput || '').trim().toUpperCase();
+  if (!clean) return UNIVERSE[0];
+  if (/^\d{1,3}\.HK$/.test(clean)) {
+    const parts = clean.split('.');
+    clean = parts[0].padStart(4, '0') + '.HK';
+  }
+  let found = UNIVERSE.find(a => a.sym === clean);
+  if (found) return found;
+
+  const fxMatch = clean.match(/^([A-Z]{3})\/?([A-Z]{3})$/);
+  if (fxMatch && USD_RATES[fxMatch[1]] && USD_RATES[fxMatch[2]]) {
+    const b = fxMatch[1], q = fxMatch[2];
+    found = {
+      sym: b + '/' + q, name: b + ' / ' + q + ' Spot Cross', market: 'FX', exch: 'FX INTERBANK',
+      type: 'FX', ccy: q, prefix: '', dec: q === 'JPY' ? 3 : 4, base: USD_RATES[q] / USD_RATES[b],
+      pip: '1.1 pips', carry: '+0.25%', range52: 'N/A', sector: 'FX Cross'
+    };
+    UNIVERSE.push(found);
+    return found;
+  }
+
+  let market = 'US', exch = 'NYSE/NASDAQ', ccy = 'USD', prefix = 'US$', dec = 2;
+  if (clean.endsWith('.AX')) { market = 'ASX'; exch = 'ASX'; ccy = 'AUD'; prefix = 'A$'; }
+  else if (clean.endsWith('.HK')) { market = 'HKEX'; exch = 'HKEX'; ccy = 'HKD'; prefix = 'HK$'; }
+  else if (clean.endsWith('.L')) { market = 'GLOBAL'; exch = 'LSE'; ccy = 'GBP'; prefix: '£'; }
+  else if (clean.endsWith('.T')) { market = 'GLOBAL'; exch = 'TSE'; ccy = 'JPY'; prefix: '¥'; dec = 0; }
+  else if (clean.endsWith('.DE') || clean.endsWith('.PA')) { market = 'GLOBAL'; exch = 'EURONEXT/XETRA'; ccy = 'EUR'; prefix = '€'; }
+  else if (clean.endsWith('.SI')) { market = 'GLOBAL'; exch = 'SGX'; ccy = 'SGD'; prefix = 'S$'; }
+  else if (clean.endsWith('.TO')) { market = 'GLOBAL'; exch = 'TSX'; ccy = 'CAD'; prefix = 'C$'; }
+
+  found = {
+    sym: clean, name: clean + ' (' + exch + ')', market, exch, type: 'EQUITY',
+    ccy, prefix, dec, base: 42.50, mcap: 'N/A', pe: 'N/A', div: 'N/A', range52: 'N/A', sector: 'Global Equity'
+  };
+  UNIVERSE.push(found);
+  return found;
+}
+
+function generateCalibratedSeries(asset, tf) {
+  const totalBars = 260;
+  const bars = new Array(totalBars);
+  let seed = 0;
+  for (let i = 0; i < asset.sym.length; i++) seed += asset.sym.charCodeAt(i) * (i + 7);
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+  const volScale = asset.type === 'FX' ? 0.0028 : asset.type === 'BOND' ? 0.006 : 0.015;
+  const tfMult = tf === '15m' ? 0.25 : tf === '1H' ? 0.45 : tf === '1W' ? 2.1 : 1.0;
+  const stepVol = volScale * tfMult;
+
+  const raw = new Array(totalBars);
+  let p = asset.base * 0.78;
+  for (let i = 0; i < totalBars; i++) {
+    const pct = i / (totalBars - 1);
+    let drift = 0.0011;
+    if (pct > 0.72 && pct <= 0.84) drift = -0.0038;
+    else if (pct > 0.84 && pct <= 0.94) drift = 0.0045;
+    else if (pct > 0.94) drift = 0.0004;
+    p = Math.max(0.0001, p * (1 + drift + (rand() - 0.49) * stepVol));
+    raw[i] = p;
+  }
+  const scale = asset.base / (raw[totalBars - 1] || 1);
+  const now = Date.now();
+  const msStep = tf === '15m' ? 900000 : tf === '1H' ? 3600000 : tf === '1W' ? 604800000 : 86400000;
+
+  for (let i = 0; i < totalBars; i++) {
+    const close = raw[i] * scale;
+    const open = i > 0 ? bars[i - 1].close : close * (1 - stepVol * 0.2);
+    const spread = close * stepVol * (0.4 + rand() * 0.8);
+    bars[i] = {
+      t: now - (totalBars - 1 - i) * msStep,
+      open,
+      high: Math.max(open, close) + spread * 0.55,
+      low: Math.max(0.0001, Math.min(open, close) - spread * 0.55),
+      close,
+      vol: Math.round(1200000 * (0.6 + rand() * 1.1))
+    };
+  }
+  return bars;
+}
+
+async function loadMarketData(asset, tf) {
+  const reqId = ++activeReqId;
+  const cacheKey = asset.sym + '::' + tf + '::' + (state.forceFailover ? 'FO' : (state.apiKey ? 'TD' : 'FREE'));
+
+  if (DATA_CACHE.has(cacheKey)) {
+    const hit = DATA_CACHE.get(cacheKey);
+    state.bars = hit.bars;
+    state.sourceUsed = hit.source;
+    renderAll();
+    return;
+  }
+
+  state.bars = generateCalibratedSeries(asset, tf);
+  state.sourceUsed = state.forceFailover ? 'FAILOVER BASELINE (SIMULATED LIMIT)' : 'CALIBRATED BASELINE';
+  computeIndicators();
+  renderAll();
+
+  let liveBars = null;
+  let liveSource = null;
+
+  if (state.apiKey && !state.forceFailover) {
+    try {
+      const tdInterval = tf === '15m' ? '15min' : tf === '1H' ? '1h' : tf === '1W' ? '1week' : '1day';
+      const url = 'https://api.twelvedata.com/time_series?symbol=' + encodeURIComponent(asset.sym) +
+                  '&interval=' + tdInterval + '&outputsize=260&apikey=' + encodeURIComponent(state.apiKey);
+      const res = await fetchWithTimeout(url, 3000);
+      const json = await res.json();
+      if (reqId !== activeReqId) return;
+      if (json && json.status === 'ok' && Array.isArray(json.values) && json.values.length > 30) {
+        liveBars = json.values.reverse().map(v => ({
+          t: new Date(v.datetime).getTime(),
+          open: parseFloat(v.open), high: parseFloat(v.high),
+          low: parseFloat(v.low), close: parseFloat(v.close),
+          vol: parseFloat(v.volume || 0)
+        }));
+        liveSource = 'TWELVE DATA LIVE';
+        logAudit('Twelve Data OK: ' + asset.sym + ' (' + liveBars.length + ' bars)');
+      }
+    } catch (e) {
+      if (reqId === activeReqId) logAudit('Twelve Data limited/timeout -> fast fallback');
+    }
+  }
+
+  if (!liveBars && Date.now() > proxyCooldownUntil) {
+    try {
+      const ySym = asset.type === 'FX' ? asset.sym.replace('/', '') + '=X' : asset.sym;
+      const yRange = tf === '15m' ? '5d' : tf === '1H' ? '1mo' : tf === '1W' ? '5y' : '2y';
+      const yInt = tf === '15m' ? '15m' : tf === '1H' ? '60m' : tf === '1W' ? '1wk' : '1d';
+      const target = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ySym) + '?range=' + yRange + '&interval=' + yInt;
+      const proxy = 'https://api.allorigins.win/get?url=' + encodeURIComponent(target);
+      const res = await fetchWithTimeout(proxy, 2800);
+      if (reqId !== activeReqId) return;
+      if (res.ok) {
+        const wrapper = await res.json();
+        const parsed = JSON.parse(wrapper.contents);
+        const result = parsed.chart && parsed.chart.result && parsed.chart.result[0];
+        if (result && result.timestamp && result.indicators.quote[0]) {
+          const q = result.indicators.quote[0];
+          const tmp = [];
+          for (let i = 0; i < result.timestamp.length; i++) {
+            if (q.close[i] != null && q.open[i] != null) {
+              tmp.push({
+                t: result.timestamp[i] * 1000,
+                open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i],
+                vol: q.volume ? (q.volume[i] || 0) : 0
+              });
+            }
+          }
+          if (tmp.length > 25) {
+            liveBars = tmp;
+            asset.base = liveBars[liveBars.length - 1].close;
+            liveSource = 'YAHOO CORS LIVE';
+            logAudit('Yahoo Relay OK: ' + ySym + ' (' + liveBars.length + ' bars)');
+          }
+        }
+      }
+    } catch (e) {
+      proxyCooldownUntil = Date.now() + 60000;
+      if (reqId === activeReqId) logAudit('Public proxy slow -> locked to instant baseline for 60s');
+    }
+  }
+
+  if (reqId !== activeReqId) return;
+
+  if (liveBars && liveBars.length) {
+    state.bars = liveBars;
+    state.sourceUsed = liveSource;
+    computeIndicators();
+    DATA_CACHE.set(cacheKey, { bars: state.bars, source: state.sourceUsed });
+    renderAll();
+  } else {
+    DATA_CACHE.set(cacheKey, { bars: state.bars, source: state.sourceUsed });
+  }
+}
+
+function computeIndicators() {
+  const bars = state.bars || [];
+  const n = bars.length;
+  const calcSMA = (period) => {
+    const out = new Array(n).fill(null);
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += bars[i].close;
+      if (i >= period) sum -= bars[i - period].close;
+      if (i >= period - 1) out[i] = sum / period;
+    }
+    return out;
+  };
+  const calcEMA = (period) => {
+    const k = 2 / (period + 1);
+    const out = new Array(n).fill(null);
+    if (n < period) return out;
+    let sum = 0;
+    for (let i = 0; i < period; i++) sum += bars[i].close;
+    out[period - 1] = sum / period;
+    for (let i = period; i < n; i++) {
+      out[i] = bars[i].close * k + out[i - 1] * (1 - k);
+    }
+    return out;
+  };
+  const ma10 = calcEMA(10);
+  const ma21 = calcEMA(21);
+  const ma50 = calcSMA(50);
+  const ma200 = calcSMA(200);
+  for (let i = 0; i < n; i++) {
+    bars[i].ma10 = ma10[i];
+    bars[i].ma21 = ma21[i];
+    bars[i].ma50 = ma50[i];
+    bars[i].ma200 = ma200[i];
+  }
+}
+
+function getVisibleCount(tf) {
+  const map = { '15m': 60, '1H': 65, '1D': 90, '5D': 45, '1M': 22, '3M': 65, '6M': 126, 'YTD': 140, '1Y': 252, '1W': 75 };
+  return Math.min((state.bars || []).length, map[tf] || 90);
+}
+
+function renderAll() {
+  const asset = getOrCreateAsset(state.symbol);
+  if (!state.bars || !state.bars.length) {
+    state.bars = generateCalibratedSeries(asset, state.timeframe);
+    computeIndicators();
+  }
+
+  const visCount = getVisibleCount(state.timeframe);
+  const vis = state.bars.slice(-visCount);
+  state.visCache = vis;
+
+  const fallback = {
+    t: Date.now(), open: asset.base, high: asset.base * 1.005,
+    low: asset.base * 0.995, close: asset.base, vol: 0,
+    ma10: null, ma21: null, ma50: null, ma200: null
+  };
+  const last = (vis.length > 0 && vis[vis.length - 1]) ? vis[vis.length - 1] : fallback;
+  const prev = (vis.length > 1 && vis[vis.length - 2]) ? vis[vis.length - 2] : last;
+
+  const filtered = UNIVERSE.filter(a => state.filter === 'ALL' || a.market === state.filter);
+  document.getElementById('wlCount').textContent = filtered.length + ' ITEMS';
+  document.getElementById('watchlistContainer').innerHTML = filtered.map(item => {
+    const chgPct = ((item.sym.charCodeAt(0) % 5) - 1.8) * 0.45;
+    return '<div class="wl-row' + (item.sym === asset.sym ? ' active' : '') + '" onclick="selectSymbol(\'' + item.sym + '\')">' +
+      '<div><div class="wl-sym">' + item.sym + '</div><div class="wl-sub">' + item.exch + ' // ' + item.ccy + '</div></div>' +
+      '<div class="wl-px"><div>' + fmtVal(item, item.base) + '</div><div class="wl-sub ' + (chgPct >= 0 ? 'up' : 'dn') + '">' +
+      (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%</div></div></div>';
+  }).join('');
+
+  document.getElementById('qSym').textContent = asset.sym;
+  document.getElementById('qExch').textContent = asset.exch + ' // ' + asset.ccy;
+  document.getElementById('qType').textContent = asset.type;
+  document.getElementById('qSource').textContent = state.sourceUsed;
+  document.getElementById('qName').textContent = asset.name + ' • ' + (asset.sector || '');
+
+  const safePrev = prev.close || last.close || 1;
+  const diff = last.close - safePrev;
+  const pct = (diff / safePrev) * 100;
+  document.getElementById('qPrice').textContent = fmtVal(asset, last.close);
+  const chgEl = document.getElementById('qChg');
+  chgEl.className = 'q-chg ' + (diff >= 0 ? 'up' : 'dn');
+  chgEl.textContent = (diff >= 0 ? '+' : '') + fmtVal(asset, diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toFixed(2) + '%)';
+  document.getElementById('qOhlc').textContent =
+    'O: ' + fmtVal(asset, last.open) + '  H: ' + fmtVal(asset, last.high) + '  L: ' + fmtVal(asset, last.low) +
+    (asset.type === 'EQUITY' ? '  VOL: ' + (last.vol / 1e6).toFixed(2) + 'M' : '');
+
+  const sliceForHigh = vis.slice(-35);
+  const recentHigh = sliceForHigh.length ? Math.max(...sliceForHigh.map(b => b.high)) : last.high;
+  const recentLow = sliceForHigh.length ? Math.min(...sliceForHigh.map(b => b.low)) : last.low;
+  const cupDepthPct = (((recentHigh - recentLow) / (recentHigh || 1)) * 100).toFixed(1);
+  const pivot = recentHigh * 1.004;
+  const handle = last.ma21 || last.close * 0.985;
+  const stop = (last.ma50 || last.close * 0.95) * 0.985;
+  const rr = ((pivot * 1.15 - pivot) / Math.max(0.0001, pivot - stop)).toFixed(1);
+  state.levelsCache = { pivot, handle, stop };
+
+  document.getElementById('bPattern').textContent = state.timeframe === '1W' ? 'Cup & Handle (18W)' : 'Daily Swing Base';
+  document.getElementById('bDepth').textContent = cupDepthPct + '% // ' + rr + 'R';
+  document.getElementById('bPivot').textContent = fmtVal(asset, pivot);
+  document.getElementById('bHandle').textContent = fmtVal(asset, handle);
+  document.getElementById('bStop').textContent = fmtVal(asset, stop);
+
+  const t200 = Boolean(last.ma200 && last.close > last.ma200);
+  const tEl = document.getElementById('bTrend200');
+  tEl.textContent = t200 ? 'ABOVE 200 SMA (BULL)' : 'BELOW 200 SMA (BASE)';
+  tEl.className = 'm-val ' + (t200 ? 'up' : 'dn');
+
+  document.getElementById('baseNotes').textContent =
+    'Setup (' + state.timeframe + '): Pivot at ' + fmtVal(asset, pivot) + ' | Handle support near 10/21 EMA (' +
+    fmtVal(asset, last.ma10) + ' / ' + fmtVal(asset, last.ma21) + ') | 50 SMA floor at ' + fmtVal(asset, last.ma50) + '.';
+
+  const tick = asset.dec === 4 ? 0.0003 : asset.dec === 3 ? 0.025 : asset.dec === 0 ? 5 : 0.03;
+  const askLevels = [3, 2, 1].map(lvl => {
+    const px = last.close + tick * lvl;
+    const sz = lvl * 650 + 400;
+    const wPct = Math.min(95, lvl * 28);
+    return '<div class="l2-row"><div class="l2-bar-ask" style="width:' + wPct + '%"></div><span class="dn">' + fmtVal(asset, px) + '</span><span>' + sz + '</span></div>';
+  }).join('');
+  const bidLevels = [1, 2, 3].map(lvl => {
+    const px = last.close - tick * lvl;
+    const sz = lvl * 720 + 500;
+    const wPct = Math.min(95, lvl * 30);
+    return '<div class="l2-row"><div class="l2-bar-bid" style="width:' + wPct + '%"></div><span class="up">' + fmtVal(asset, px) + '</span><span>' + sz + '</span></div>';
+  }).join('');
+  document.getElementById('l2BookPanel').innerHTML =
+    '<div style="font-size:0.68rem;color:var(--muted);margin-bottom:0.25rem;">BID / ASK DEPTH</div>' +
+    askLevels +
+    '<div style="text-align:center;font-size:0.68rem;color:var(--amber);padding:0.15rem 0;">SPREAD: ' + fmtVal(asset, tick * 2) + '</div>' +
+    bidLevels;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const tapeRows = [0, 1, 2, 3, 4, 5].map(idx => {
+    const isBuy = (idx + asset.sym.charCodeAt(0)) % 2 === 0;
+    const tPx = last.close + (isBuy ? 0 : -tick * 0.5);
+    const tSz = (idx + 1) * 150;
+    const tStr = new Date((nowSec - idx * 7) * 1000).toTimeString().slice(0, 8);
+    return '<div class="tape-row"><span style="color:var(--muted);">' + tStr + '</span><span class="' + (isBuy ? 'up' : 'dn') + '">' + fmtVal(asset, tPx) + '</span><span>' + tSz + '</span></div>';
+  }).join('');
+  document.getElementById('tapePanel').innerHTML =
+    '<div style="font-size:0.68rem;color:var(--muted);margin-bottom:0.25rem;">TIME &amp; SALES</div>' + tapeRows;
+
+  const mPanel = document.getElementById('metricsPanel');
+  document.getElementById('deskMode').textContent = asset.type + ' DESK';
+  if (asset.type === 'FX') {
+    const p = (last.high + last.low + last.close) / 3;
+    mPanel.innerHTML =
+      kv('PAIR / QUOTE CCY', asset.sym + ' (' + asset.ccy + ')') +
+      kv('INTERBANK SPREAD', asset.pip || '1.0 pips') +
+      kv('CARRY DIFFERENTIAL', asset.carry || '+0.25%') +
+      kv('52-WEEK RANGE', asset.range52 || 'N/A') +
+      kv('DAILY PIVOT / R1 / S1', fmtVal(asset, p) + ' / ' + fmtVal(asset, 2 * p - last.low) + ' / ' + fmtVal(asset, 2 * p - last.high));
+  } else if (asset.type === 'BOND') {
+    mPanel.innerHTML =
+      kv('BENCHMARK', asset.sym) +
+      kv('YIELD TO MATURITY', fmtVal(asset, last.close)) +
+      kv('SESSION BPS CHG', asset.bps || '+2.1 bps') +
+      kv('MODIFIED DURATION', asset.dur || '7.95 yrs') +
+      kv('52-WEEK YIELD RANGE', asset.range52 || 'N/A');
+  } else {
+    mPanel.innerHTML =
+      kv('EXCHANGE / CCY', asset.exch + ' (' + asset.ccy + ')') +
+      kv('MARKET CAP', asset.mcap || 'N/A') +
+      kv('P/E RATIO (TTM)', asset.pe || 'N/A') +
+      kv('DIVIDEND YIELD', asset.div || 'N/A') +
+      kv('52-WEEK RANGE', asset.range52 || 'N/A') +
+      kv('50 SMA / 200 SMA', fmtVal(asset, last.ma50) + ' / ' + fmtVal(asset, last.ma200));
+  }
+
+  const sortedNews = [
+    ...NEWS_WIRE.filter(n => n.sym === asset.sym),
+    ...NEWS_WIRE.filter(n => n.sym !== asset.sym)
+  ];
+  document.getElementById('newsPanel').innerHTML = sortedNews.map(n =>
+    '<div class="news-item"><div class="news-meta">' + n.tag + ' • ' + n.time + '</div><div class="news-title">' + n.title + '</div></div>'
+  ).join('');
+
+  drawChart(asset, vis, state.levelsCache);
+}
+
+function kv(k, v) {
+  return '<div class="kv-row"><span class="kv-k">' + k + '</span><span class="kv-v">' + v + '</span></div>';
+}
+
+function drawChart(asset, vis, levels) {
+  if (!vis || !vis.length || !levels) return;
+  const wrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('chartCanvas');
+  if (!wrap || !canvas) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = wrap.clientWidth || 760;
+  const h = wrap.clientHeight || 390;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Resolution-adaptive chart font & padding
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13;
+  const padL = Math.round(rootPx * 1.1);
+  const padR = Math.round(rootPx * 6.0);
+  const padT = Math.round(rootPx * 1.4);
+  const padB = Math.round(rootPx * 2.1);
+  const cw = Math.max(40, w - padL - padR);
+  const ch = Math.max(40, h - padT - padB);
+  state.chartGeo = { padL, padR, padT, padB, cw, ch };
+
+  ctx.fillStyle = '#06090e';
+  ctx.fillRect(0, 0, w, h);
+
+  let minP = Infinity, maxP = -Infinity;
+  for (let i = 0; i < vis.length; i++) {
+    const b = vis[i];
+    if (b.low < minP) minP = b.low;
+    if (b.high > maxP) maxP = b.high;
+    if (state.show.ma50 && b.ma50 != null) { if (b.ma50 < minP) minP = b.ma50; if (b.ma50 > maxP) maxP = b.ma50; }
+    if (state.show.ma200 && b.ma200 != null) { if (b.ma200 < minP) minP = b.ma200; if (b.ma200 > maxP) maxP = b.ma200; }
+  }
+  if (state.show.base) {
+    maxP = Math.max(maxP, levels.pivot * 1.005);
+    minP = Math.min(minP, levels.stop * 0.995);
+  }
+  const span = (maxP - minP) || 1;
+  minP -= span * 0.05;
+  maxP += span * 0.05;
+
+  const yOf = (p) => padT + ((maxP - p) / (maxP - minP)) * ch;
+  const pOf = (y) => maxP - ((y - padT) / ch) * (maxP - minP);
+  const stepX = cw / vis.length;
+  const axisFont = Math.round(rootPx * 0.82) + 'px monospace';
+  const boldAxisFont = 'bold ' + Math.round(rootPx * 0.78) + 'px monospace';
+
+  ctx.strokeStyle = '#162030';
+  ctx.lineWidth = 1;
+  ctx.font = axisFont;
+  ctx.fillStyle = '#8b9bb4';
+  for (let i = 0; i <= 5; i++) {
+    const p = minP + ((maxP - minP) * i) / 5;
+    const y = yOf(p);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillText(fmtVal(asset, p), w - padR + 6, y + 4);
+  }
+
+  if (state.show.base) {
+    const drawLvl = (val, color, label) => {
+      const y = yOf(val);
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = axisFont;
+      ctx.fillText(label + ' ' + fmtVal(asset, val), padL + 6, y - 4);
+      ctx.restore();
+    };
+    drawLvl(levels.pivot, '#10b981', 'PIVOT');
+    drawLvl(levels.handle, '#f59e0b', 'HANDLE');
+    drawLvl(levels.stop, '#ef4444', 'STOP');
+  }
+
+  const bodyW = Math.max(2, stepX * 0.62);
+  for (let i = 0; i < vis.length; i++) {
+    const b = vis[i];
+    const x = padL + i * stepX + stepX / 2;
+    const isUp = b.close >= b.open;
+    const isHovered = (i === state.hoverIdx);
+
+    if (isHovered) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.13)';
+      ctx.fillRect(padL + i * stepX, padT, stepX, ch);
+    }
+
+    ctx.strokeStyle = isUp ? '#10b981' : '#ef4444';
+    ctx.fillStyle = isUp ? '#10b981' : '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(x, yOf(b.high));
+    ctx.lineTo(x, yOf(b.low));
+    ctx.stroke();
+    const y1 = yOf(Math.max(b.open, b.close));
+    const y2 = yOf(Math.min(b.open, b.close));
+    ctx.fillRect(x - bodyW / 2, y1, bodyW, Math.max(1.5, y2 - y1));
+  }
+
+  const drawLine = (key, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < vis.length; i++) {
+      const val = vis[i][key];
+      if (val == null) continue;
+      const x = padL + i * stepX + stepX / 2;
+      const y = yOf(val);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  };
+  if (state.show.ma10) drawLine('ma10', '#06b6d4');
+  if (state.show.ma21) drawLine('ma21', '#f59e0b');
+  if (state.show.ma50) drawLine('ma50', '#a855f7');
+  if (state.show.ma200) drawLine('ma200', '#ef4444');
+
+  const pillH = Math.round(rootPx * 1.45);
+  const last = vis[vis.length - 1];
+  if (last) {
+    const ly = yOf(last.close);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(w - padR + 2, ly - pillH / 2, padR - 4, pillH);
+    ctx.fillStyle = '#000';
+    ctx.font = boldAxisFont;
+    ctx.fillText(fmtVal(asset, last.close), w - padR + 5, ly + Math.round(rootPx * 0.28));
+  }
+
+  // Interactive Crosshair Lines & Axis Readouts on Hover
+  if (state.hoverIdx >= 0 && state.hoverIdx < vis.length) {
+    const hb = vis[state.hoverIdx];
+    const hx = padL + state.hoverIdx * stepX + stepX / 2;
+    const hy = state.hoverY != null ? Math.max(padT, Math.min(padT + ch, state.hoverY)) : yOf(hb.close);
+
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(hx, padT);
+    ctx.lineTo(hx, padT + ch);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(padL, hy);
+    ctx.lineTo(w - padR, hy);
+    ctx.stroke();
+    ctx.restore();
+
+    const hoverPrice = pOf(hy);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(w - padR + 2, hy - pillH / 2, padR - 4, pillH);
+    ctx.fillStyle = '#000';
+    ctx.font = boldAxisFont;
+    ctx.fillText(fmtVal(asset, hoverPrice), w - padR + 5, hy + Math.round(rootPx * 0.28));
+
+    const dStr = new Date(hb.t).toISOString().slice(0, 10);
+    const pillW = Math.round(rootPx * 5.8);
+    const px = Math.max(padL, Math.min(w - padR - pillW, hx - pillW / 2));
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px, padT + ch + 3, pillW, pillH);
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = boldAxisFont;
+    ctx.fillText(dStr, px + 6, padT + ch + Math.round(rootPx * 1.25));
+  }
+}
+
+function selectSymbol(sym) {
+  const asset = getOrCreateAsset(sym);
+  state.symbol = asset.sym;
+  state.hoverIdx = -1;
+  document.getElementById('chartTooltip').style.display = 'none';
+  loadMarketData(asset, state.timeframe);
+}
+function handleSearch() {
+  const inp = document.getElementById('tickerInput');
+  if (inp && inp.value.trim()) {
+    const upper = inp.value.trim().toUpperCase();
+    selectSymbol(upper);
+    inp.value = '';
+  }
+}
+document.getElementById('tickerInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleSearch();
+});
+
+function setFilter(f) {
+  state.filter = f;
+  document.querySelectorAll('#marketTabs .tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.filter === f);
+  });
+  renderAll();
+}
+function setTimeframe(tf) {
+  state.timeframe = tf;
+  state.hoverIdx = -1;
+  document.getElementById('chartTooltip').style.display = 'none';
+  document.querySelectorAll('#tfGroup .tf-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tf === tf);
+  });
+  loadMarketData(getOrCreateAsset(state.symbol), tf);
+}
+function toggleMA(key) {
+  state.show[key] = !state.show[key];
+  const map = { ma10: ['btnMa10','on-10'], ma21: ['btnMa21','on-21'], ma50: ['btnMa50','on-50'], ma200: ['btnMa200','on-200'], base: ['btnBase','on-base'] };
+  const [id, cls] = map[key];
+  document.getElementById(id).classList.toggle(cls, state.show[key]);
+  renderAll();
+}
+function openApiModal() {
+  document.getElementById('apiKeyInput').value = state.apiKey;
+  document.getElementById('apiModal').style.display = 'flex';
+}
+function closeApiModal() { document.getElementById('apiModal').style.display = 'none'; }
+function saveApiKey() {
+  state.apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('apex_td_key', state.apiKey);
+  state.forceFailover = false;
+  DATA_CACHE.clear();
+  closeApiModal();
+  logAudit('Saved Twelve Data API Key (' + (state.apiKey ? 'Active' : 'Cleared') + ')');
+  loadMarketData(getOrCreateAsset(state.symbol), state.timeframe);
+}
+function simulateFailover() {
+  state.forceFailover = !state.forceFailover;
+  document.getElementById('feedDot').style.background = state.forceFailover ? '#f59e0b' : '#10b981';
+  document.getElementById('feedText').textContent = state.forceFailover ? 'FAILOVER MODE ACTIVE' : 'FAILOVER ROUTER READY';
+  logAudit(state.forceFailover ? 'Simulated Twelve Data token exhaustion -> routing to free fallback' : 'Restored primary feed priority');
+  loadMarketData(getOrCreateAsset(state.symbol), state.timeframe);
+}
+
+// Interactive Hover & Touch Popup Engine
+const canvasWrapEl = document.getElementById('canvasWrap');
+const tooltipEl = document.getElementById('chartTooltip');
+let hoverRaf = false;
+
+function handleChartPointer(clientX, clientY) {
+  const vis = state.visCache;
+  if (!vis || !vis.length) return;
+  const rect = canvasWrapEl.getBoundingClientRect();
+  const geo = state.chartGeo || { padL: 14, padR: 78, cw: Math.max(1, rect.width - 92) };
+  const mouseX = clientX - rect.left;
+  const mouseY = clientY - rect.top;
+  const idx = Math.max(0, Math.min(vis.length - 1, Math.floor(((mouseX - geo.padL) / geo.cw) * vis.length)));
+
+  state.hoverIdx = idx;
+  state.hoverY = mouseY;
+
+  if (hoverRaf) return;
+  hoverRaf = true;
+  requestAnimationFrame(() => {
+    hoverRaf = false;
+    const b = vis[state.hoverIdx];
+    if (!b) return;
+    const asset = getOrCreateAsset(state.symbol);
+    const prevBar = state.hoverIdx > 0 ? vis[state.hoverIdx - 1] : b;
+    const barChg = ((b.close - prevBar.close) / (prevBar.close || 1)) * 100;
+    const dStr = (state.timeframe === '15m' || state.timeframe === '1H')
+      ? new Date(b.t).toISOString().replace('T', ' ').slice(0, 16)
+      : new Date(b.t).toISOString().slice(0, 10);
+
+    document.getElementById('telemetryStrip').innerHTML =
+      '<span>DATE: <b>' + dStr + '</b></span>' +
+      '<span>O: <b>' + fmtVal(asset, b.open) + '</b></span>' +
+      '<span>H: <b>' + fmtVal(asset, b.high) + '</b></span>' +
+      '<span>L: <b>' + fmtVal(asset, b.low) + '</b></span>' +
+      '<span>C: <b>' + fmtVal(asset, b.close) + '</b></span>' +
+      '<span style="color:var(--cyan);">10EMA: ' + fmtVal(asset, b.ma10) + '</span>' +
+      '<span style="color:var(--amber);">21EMA: ' + fmtVal(asset, b.ma21) + '</span>' +
+      '<span style="color:var(--purple);">50SMA: ' + fmtVal(asset, b.ma50) + '</span>' +
+      '<span style="color:var(--red);">200SMA: ' + fmtVal(asset, b.ma200) + '</span>';
+
+    let maRows = '';
+    if (state.show.ma10 && b.ma10 != null) maRows += '<div class="tt-row"><span class="tt-k" style="color:var(--cyan);">10 EMA</span><span>' + fmtVal(asset, b.ma10) + '</span></div>';
+    if (state.show.ma21 && b.ma21 != null) maRows += '<div class="tt-row"><span class="tt-k" style="color:var(--amber);">21 EMA</span><span>' + fmtVal(asset, b.ma21) + '</span></div>';
+    if (state.show.ma50 && b.ma50 != null) maRows += '<div class="tt-row"><span class="tt-k" style="color:var(--purple);">50 SMA</span><span>' + fmtVal(asset, b.ma50) + '</span></div>';
+    if (state.show.ma200 && b.ma200 != null) maRows += '<div class="tt-row"><span class="tt-k" style="color:var(--red);">200 SMA</span><span>' + fmtVal(asset, b.ma200) + '</span></div>';
+    const volRow = asset.type === 'EQUITY'
+      ? '<div class="tt-row"><span class="tt-k">VOL</span><span>' + (b.vol / 1e6).toFixed(2) + 'M</span></div>'
+      : '';
+
+    tooltipEl.innerHTML =
+      '<div class="tt-hdr"><span>' + dStr + '</span><span class="' + (barChg >= 0 ? 'up' : 'dn') + '">' +
+      (barChg >= 0 ? '+' : '') + barChg.toFixed(2) + '%</span></div>' +
+      '<div class="tt-row"><span class="tt-k">OPEN</span><span>' + fmtVal(asset, b.open) + '</span></div>' +
+      '<div class="tt-row"><span class="tt-k">HIGH</span><span>' + fmtVal(asset, b.high) + '</span></div>' +
+      '<div class="tt-row"><span class="tt-k">LOW</span><span>' + fmtVal(asset, b.low) + '</span></div>' +
+      '<div class="tt-row"><span class="tt-k">CLOSE</span><b>' + fmtVal(asset, b.close) + '</b></div>' +
+      volRow + maRows;
+
+    tooltipEl.style.display = 'block';
+    const ttW = tooltipEl.offsetWidth || 195;
+    const ttH = tooltipEl.offsetHeight || 165;
+    const leftPos = (mouseX + ttW + 24 > rect.width - geo.padR) ? Math.max(10, mouseX - ttW - 14) : mouseX + 14;
+    const topPos = Math.max(10, Math.min(rect.height - ttH - 10, mouseY - 20));
+    tooltipEl.style.left = leftPos + 'px';
+    tooltipEl.style.top = topPos + 'px';
+
+    drawChart(asset, vis, state.levelsCache);
+  });
+}
+
+canvasWrapEl.addEventListener('mousemove', (e) => handleChartPointer(e.clientX, e.clientY));
+canvasWrapEl.addEventListener('touchmove', (e) => {
+  if (e.touches && e.touches[0]) handleChartPointer(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+
+canvasWrapEl.addEventListener('mouseleave', () => {
+  state.hoverIdx = -1;
+  state.hoverY = null;
+  tooltipEl.style.display = 'none';
+  if (state.visCache && state.visCache.length) {
+    drawChart(getOrCreateAsset(state.symbol), state.visCache, state.levelsCache);
+  }
+});
+
+// Automatic Resolution & Container Resize Observer
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => {
+    if (state.visCache && state.visCache.length) {
+      drawChart(getOrCreateAsset(state.symbol), state.visCache, state.levelsCache);
+    }
+  }).observe(canvasWrapEl);
+}
+window.addEventListener('resize', () => {
+  if (state.visCache && state.visCache.length) {
+    drawChart(getOrCreateAsset(state.symbol), state.visCache, state.levelsCache);
+  }
+});
+
+logAudit('APEX Terminal initialized (Fluid resolution scaling + CAPS ticker input + Hover popups)');
+loadMarketData(getOrCreateAsset('AAPL'), '1D');
+</script>
+</body>
+</html>
