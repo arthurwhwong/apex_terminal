@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>APEX 2.7 // Institutional Multi-Asset Terminal</title>
+<title>APEX 2.8 // Institutional Multi-Asset Terminal</title>
 <style>
   :root {
     --bg: #070a0f;
@@ -413,7 +413,7 @@
 
 <!-- Top Navigation with Exchange Dropdown + Auto-CAPS Code Input -->
 <div class="topbar">
-  <div class="brand"><span class="brand-dot"></span>APEX 2.7 // TERMINAL</div>
+  <div class="brand"><span class="brand-dot"></span>APEX 2.8 // TERMINAL</div>
   <div class="search-wrap">
     <select id="exchSelect" class="exch-select" title="Select Exchange" onchange="onExchangeChange()">
       <option value="AUTO">EXCH: AUTO</option>
@@ -435,7 +435,7 @@
   <div class="feed-status">
     <span class="status-dot" id="feedDot"></span>
     <span id="feedText">FREE: TRADINGVIEW CHART</span>
-    <button class="btn" onclick="openApiModal()">API KEYS</button>
+    <button class="btn" id="refreshNow" onclick="refreshSelected()">REFRESH</button><label for="autoRefresh">Auto</label><select id="autoRefresh" onchange="scheduleRefresh()"><option value="0">Off</option><option value="30">30s</option><option value="60">1m</option><option value="300">5m</option></select><button class="btn" onclick="openApiModal()">API KEYS</button>
   </div>
 </div>
 
@@ -542,7 +542,7 @@
       <span>FREE MODE: TRADINGVIEW DELAYED CHART (≤20M) • HK &amp; TSE USE 4-DIGIT CODE WITHOUT .HK / .T • ADD TWELVE DATA KEY FOR FULL OHLCV</span>
     </div>
 
-    <div class="chart-stage" id="chartStage">
+    <div id="priceDiagnostics" style="padding:5px 10px;color:#a5b4c8;font-size:11px;flex:none;overflow-wrap:anywhere" aria-live="off">No independently retrieved price</div><div class="chart-stage" id="chartStage">
       <div id="tvContainerWrap"></div><div id="sourceLinks" style="padding:6px 12px;background:#131a26;position:absolute;bottom:0;left:0;right:0;z-index:5;display:none"></div>
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="chartCanvas"></canvas>
@@ -634,7 +634,7 @@ const UNIVERSE = [
   { code: 'TWE', tv: 'ASX:TWE', td: 'TWE:ASX', name: 'Treasury Wine Estates Ltd', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, sector: 'Consumer Staples / Wine' },
   { code: 'BHP', tv: 'ASX:BHP', name: 'BHP Group Limited', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, sector: 'Materials / Mining' },
   { code: 'CBA', tv: 'ASX:CBA', name: 'Commonwealth Bank of Australia', market: 'ASX', exch: 'ASX', type: 'EQUITY', ccy: 'AUD', prefix: 'A$', dec: 2, sector: 'Financials / Banking' },
-  { code: 'SHEL', tv: 'LSE:SHEL', td: 'SHEL:LSE', name: 'Shell plc', market: 'GLOBAL', exch: 'LSE', type: 'EQUITY', ccy: 'GBP', prefix: '£', dec: 2, sector: 'Integrated Energy' },
+  { code: 'SHEL', tv: 'LSE:SHEL', td: 'SHEL:LSE', name: 'Shell plc', market: 'GLOBAL', exch: 'LSE', type: 'EQUITY', ccy: 'GBP/GBX?', prefix: '£', dec: 2, sector: 'Integrated Energy' },
   { code: 'SAP', tv: 'XETR:SAP', td: 'SAP:XETR', name: 'SAP SE', market: 'GLOBAL', exch: 'XETRA', type: 'EQUITY', ccy: 'EUR', prefix: '€', dec: 2, sector: 'Enterprise Cloud' },
   { code: 'AUD/HKD', tv: 'FX_IDC:AUDHKD', td: 'AUD/HKD', name: 'Australian Dollar / Hong Kong Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'HKD', prefix: '', dec: 4, sector: 'G10 / Asia Cross' },
   { code: 'EUR/USD', tv: 'FX_IDC:EURUSD', td: 'EUR/USD', name: 'Euro / US Dollar', market: 'FX', exch: 'FX INTERBANK', type: 'FX', ccy: 'USD', prefix: '', dec: 4, sector: 'G10 Major' },
@@ -660,6 +660,18 @@ const NEWS_WIRE = [
 const TD_CACHE = new Map();
   let tdCooldown=0;
 const LIVE_PRICES = new Map();
+
+const PRICE_META=new Map();
+function ageText(ms){if(!Number.isFinite(ms)||ms<0)return 'unknown';const n=Math.floor(ms/1000);return n<60?n+'s':n<3600?Math.floor(n/60)+'m':n<86400?Math.floor(n/3600)+'h '+Math.floor(n%3600/60)+'m':Math.floor(n/86400)+'d '+Math.floor(n%86400/3600)+'h';}
+function hkTime(t){return Number.isFinite(t)?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Hong_Kong',dateStyle:'short',timeStyle:'medium'}).format(t)+' HKT':'Unknown';}
+function recordPrice(asset,bars,provider,at,tf){const b=bars.at(-1);if(!b)return;const k=asset.exch+':'+asset.code, daily=!['5m','15m','1H','5D'].includes(tf), old=PRICE_META.get(k);if(old&&old.t>b.t&&old.at>=at-300000)return;PRICE_META.set(k,{t:b.t,at,provider,tf,daily,px:b.close});LIVE_PRICES.set(k,b.close);}
+function priceStatus(m,now=Date.now()){if(!m)return {text:'CHART ONLY',color:'#94a3b8'};const a=now-m.at;return {text:(a>300000?'CACHE OLD':m.daily?'HISTORICAL':'DELAY UNKNOWN')+' | '+ageText(a),color:a>300000?'#fb923c':m.daily?'#60a5fa':'#fbbf24'};}
+function diagnostics(m){return m?m.provider+' | '+m.tf+' bar | Bar timestamp: '+hkTime(m.t)+' | Retrieved: '+hkTime(m.at)+' | Cache age: '+ageText(Date.now()-m.at)+' | Bar timestamp age: '+ageText(Date.now()-m.t)+' | Provider delay: unknown; not a verified live quote':'No independently retrieved price';}
+function updatePriceBadges(){document.querySelectorAll('[data-price-key]').forEach(el=>{const m=PRICE_META.get(el.dataset.priceKey),p=priceStatus(m);el.textContent=p.text;el.style.color=p.color;el.title=diagnostics(m);});const el=document.getElementById('priceDiagnostics');if(el&&state.hasTwelveDataBars){const m=PRICE_META.get(state.currentPriceKey);el.textContent=diagnostics(m);}}
+let autoTimer=null,refreshBusy=false,lastManualRefresh=0;
+async function refreshSelected(){if(refreshBusy||Date.now()-lastManualRefresh<15000)return;lastManualRefresh=Date.now();refreshBusy=true;const btn=document.getElementById('refreshNow');btn.disabled=true;try{const asset=resolveAsset(state.code,state.exchange);if(BOND_SERIES[asset.code]){await refreshCurve();await activateSymbol(asset,state.timeframe);return;}for(const k of ITICK_CACHE.keys())if(k===itickURL(asset,state.timeframe))ITICK_CACHE.delete(k);TD_CACHE.clear();await activateSymbol(asset,state.timeframe);}finally{refreshBusy=false;btn.disabled=false;}}
+function scheduleRefresh(){clearInterval(autoTimer);const seconds=Number(document.getElementById('autoRefresh').value);if(seconds)autoTimer=setInterval(()=>{if(!document.hidden&&true)refreshSelected();},seconds*1000);}
+
 let activeReqId = 0;
 
 let state = {
@@ -709,6 +721,7 @@ function logAudit(msg) {
 
 function fmtVal(asset, val) {
   if (val == null || isNaN(val)) return '--';
+  if(asset.exch==='LSE')return Number(val).toFixed(asset.dec)+' (unit unverified)';
   return (asset.prefix || '') + Number(val).toFixed(asset.dec) + (asset.suffix || '');
 }
 
@@ -817,7 +830,7 @@ function resolveAsset(rawCode, explicitExch) {
       market: 'GLOBAL',
       exch: 'LSE',
       type: 'EQUITY',
-      ccy: 'GBP',
+      ccy: 'GBP/GBX?',
       prefix: '£',
       dec: 2,
       sector: 'UK Equity'
@@ -1058,7 +1071,7 @@ async function useITick(asset,tf,reqId){
    try{bars=await getITickBars(url,state.itickKey);}catch(e){if(!/HTTP (400|403|422)|rejected request|Not enough/.test(e.message))throw e;bars=await getITickBars(itickURL(asset,tf,10),state.itickKey);logAudit('iTick: reduced history to 10 bars; long moving averages unavailable');}ITICK_CACHE.set(url,{bars,at:Date.now()});
   }
   if(reqId!==activeReqId)return true;
-  state.bars=bars;LIVE_PRICES.set(asset.exch+':'+asset.code,bars.at(-1).close);state.quoteMeta=null;state.hasTwelveDataBars=true;state.sourceLabel='iTick / HISTORICAL ('+bars.length+' bars)';
+  state.bars=bars;recordPrice(asset,bars,'iTick',ITICK_CACHE.get(url).at,tf);state.quoteMeta=null;state.hasTwelveDataBars=true;state.sourceLabel='iTick / HISTORICAL ('+bars.length+' bars)';
   document.getElementById('tvContainerWrap').style.display='none';document.getElementById('canvasWrap').style.display='block';document.getElementById('feedText').textContent=state.sourceLabel;
   computeIndicators();renderAllWithBars(asset);logAudit('iTick: '+asset.code+' loaded ('+bars.length+' bars)');return true;
  }catch(e){if(reqId!==activeReqId)return true;logAudit('iTick '+asset.exch+' '+asset.code+': '+e.message);return false;}
@@ -1082,7 +1095,7 @@ async function hkFallback(asset,tf,reqId){
    if(!res.ok)throw Error('HTTP '+res.status);
    const json=await res.json();const bars=yahooBars(json.chart.result[0],symbol);
    if(reqId!==activeReqId)return;
-   state.bars=bars;state.quoteMeta=null;state.hasTwelveDataBars=true;state.sourceLabel='YAHOO FINANCE / HISTORICAL';
+   state.bars=bars;recordPrice(asset,bars,'Yahoo Finance',Date.now(),tf);state.quoteMeta=null;state.hasTwelveDataBars=true;state.sourceLabel='YAHOO FINANCE / HISTORICAL';
    document.getElementById('tvContainerWrap').style.display='none';document.getElementById('canvasWrap').style.display='block';document.getElementById('feedText').textContent=state.sourceLabel;
    computeIndicators();renderAllWithBars(asset);logAudit('Yahoo Finance history loaded: '+symbol);return;
   }catch(e){if(reqId!==activeReqId)return;logAudit('Yahoo Finance '+host+': '+e.message);}
@@ -1113,7 +1126,7 @@ function parseFredCSV(text,id){const lines=text.trim().split(/\r?\n/),header=lin
 function bondStart(tf){const d=new Date(Math.max(Date.parse('2026-12-14'),Date.now()-86400000));if(tf==='YTD')d.setUTCMonth(0,1);else if(tf==='5D')d.setUTCDate(d.getUTCDate()-7);else if(tf==='1M')d.setUTCMonth(d.getUTCMonth()-1);else if(tf==='3M')d.setUTCMonth(d.getUTCMonth()-3);else if(tf==='6M')d.setUTCMonth(d.getUTCMonth()-6);else d.setUTCFullYear(d.getUTCFullYear()-1);return d.toISOString().slice(0,10);}
 function renderBond(asset,tf,reqId){
  const id=BOND_SERIES[asset.code];if(!id)return false;
- state.sourceLabel='FRED / DAILY YIELD';state.hasTwelveDataBars=false;renderSidePanels(asset,null);
+ document.getElementById('priceDiagnostics').textContent='Daily Treasury benchmark | not live';state.sourceLabel='FRED / DAILY YIELD';state.hasTwelveDataBars=false;renderSidePanels(asset,null);
  const root=document.getElementById('tvContainerWrap');root.classList.add('bond-native');root.replaceChildren();root.style.display='block';document.getElementById('canvasWrap').style.display='none';document.getElementById('sourceLinks').style.display='none';
  document.getElementById('feedText').textContent='FRED / DAILY YIELD';document.getElementById('telemetryStrip').textContent='Daily official constant-maturity yield (%) | Intraday and stock indicators not applicable';
  const idx=Object.keys(BOND_SERIES).indexOf(asset.code),field=TENOR_FIELDS[idx];document.getElementById('qPrice').textContent=Number(treasuryCurrent[field]).toFixed(2)+'%';document.getElementById('qChg').textContent='US Treasury '+treasuryCurrent.Date;document.getElementById('qOhlc').textContent='Daily benchmark, not live';
@@ -1134,7 +1147,7 @@ function renderBond(asset,tf,reqId){
 
 async function activateSymbol(asset, tf) {
   const reqId = ++activeReqId;
-  state.code = asset.code;
+  state.code = asset.code;state.currentPriceKey=asset.exch+':'+asset.code;const pd=document.getElementById('priceDiagnostics');if(pd)pd.textContent='Loading / no verified live quote';
   state.timeframe = tf;
   state.bars=[];state.quoteMeta=null;state.visCache=[];state.hasTwelveDataBars=false;
   const bond=Boolean(BOND_SERIES[asset.code]);document.getElementById('tvContainerWrap').classList.remove('bond-native');document.querySelectorAll('.ma-btn').forEach(b=>b.disabled=bond);document.querySelectorAll('.tf-btn').forEach(b=>b.disabled=bond&&['5m','15m','1H','1W'].includes(b.dataset.tf));document.querySelector('.base-box').style.display=bond?'none':'';if(bond){if(['5m','15m','1H','1W'].includes(tf)){tf='1D';state.timeframe=tf;document.querySelectorAll('.tf-btn').forEach(b=>b.classList.toggle('active',b.dataset.tf===tf));}renderBond(asset,tf,reqId);return;}
@@ -1175,7 +1188,7 @@ async function activateSymbol(asset, tf) {
 
   if (TD_CACHE.has(cacheKey) && Date.now()-TD_CACHE.get(cacheKey).at<300000) {
     const cached = TD_CACHE.get(cacheKey);
-    state.bars = cached.bars;
+    state.bars = cached.bars;recordPrice(asset,cached.bars,'Twelve Data',cached.at,tf);
     state.quoteMeta = cached.quote;
     state.hasTwelveDataBars = cached.bars.length > 0;
     state.sourceLabel = 'TWELVE DATA API';
@@ -1189,7 +1202,7 @@ async function activateSymbol(asset, tf) {
 
   try {
     const tsUrl = 'https://api.twelvedata.com/time_series?symbol=' + encodeURIComponent(tdSym) + exchangeParam +
-                  '&interval=' + encodeURIComponent(tdInt) + '&outputsize=500&apikey=' + encodeURIComponent(state.apiKey);
+                  '&interval=' + encodeURIComponent(tdInt) + '&timezone=UTC&outputsize=500&apikey=' + encodeURIComponent(state.apiKey);
     const qUrl = 'https://api.twelvedata.com/quote?symbol=' + encodeURIComponent(tdSym) + exchangeParam +
                  '&apikey=' + encodeURIComponent(state.apiKey);
 
@@ -1201,7 +1214,7 @@ async function activateSymbol(asset, tf) {
 
     if (json && json.status === 'ok' && Array.isArray(json.values) && json.values.length > 0) {
       const parsed = json.values.reverse().map(v => ({
-        t: new Date(v.datetime).getTime(),
+        t: new Date(v.datetime.replace(' ','T')+(v.datetime.length>10?'Z':'' )).getTime(),
         open: parseFloat(v.open),
         high: parseFloat(v.high),
         low: parseFloat(v.low),
@@ -1212,7 +1225,7 @@ async function activateSymbol(asset, tf) {
 
       const quoteObj = (qJson && !qJson.code && qJson.close) ? qJson : null;
       if (quoteObj && quoteObj.name) asset.name = quoteObj.name;
-      if (parsed.length) LIVE_PRICES.set(asset.exch + ':' + asset.code, parsed[parsed.length - 1].close);
+      recordPrice(asset,parsed,'Twelve Data',Date.now(),tf);
 
       TD_CACHE.set(cacheKey, { bars: parsed, quote: quoteObj, at:Date.now() });
       state.bars = parsed;
@@ -1288,6 +1301,7 @@ function getVisibleCount(tf) {
 }
 
 function renderAllWithBars(asset) {
+    updatePriceBadges();
     document.getElementById('sourceLinks').style.display='none';document.getElementById('telemetryStrip').textContent=state.sourceLabel+' | Last bar: '+new Date(state.bars[state.bars.length-1].t).toISOString()+' | Not a verified live quote';
   const vis = state.timeframe==='YTD'?state.bars.filter(b=>new Date(b.t).getUTCFullYear()===new Date().getUTCFullYear()):state.bars.slice(-getVisibleCount(state.timeframe)); if(!vis.length){document.getElementById('telemetryStrip').textContent='No bars in requested period';return;}
   state.visCache = vis;
@@ -1315,11 +1329,12 @@ function renderSidePanels(asset, stats) {
     const isSelected = item.code === asset.code && item.exch === asset.exch;
     const cachedPx = LIVE_PRICES.get(item.exch + ':' + item.code);
     const pxDisplay = cachedPx != null ? fmtVal(item, cachedPx) : item.tv;
-    const subTag = cachedPx != null ? 'CACHED PRICE' : 'TV CHART';
+    const meta=PRICE_META.get(item.exch+':'+item.code);const subTag=priceStatus(meta).text;
     return '<div class="wl-row' + (isSelected ? ' active' : '') + '" onclick="selectSymbol(\'' + item.code + '\',\'' + (item.market==='BONDS'?'BONDS':item.market==='FX'?'FX':item.market==='CMDTY'?'CMDTY':item.market==='US'?'US':item.exch) + '\')">' +
       '<div><div class="wl-sym">' + item.code + '</div><div class="wl-sub">' + item.exch + ' // ' + item.ccy + '</div></div>' +
-      '<div class="wl-px"><div>' + pxDisplay + '</div><div class="wl-sub" style="color:' + (cachedPx != null ? 'var(--green)' : 'var(--cyan)') + ';">' + subTag + '</div></div></div>';
+      '<div class="wl-px"><div>' + pxDisplay + '</div><div class="wl-sub" data-price-key="'+item.exch+':'+item.code+'" style="color:' + priceStatus(meta).color + ';">' + subTag + '</div></div></div>';
   }).join('');
+  updatePriceBadges();
 
   document.getElementById('qSym').textContent = asset.code;
   document.getElementById('qExch').textContent = asset.exch + ' // TV: ' + asset.tv;
@@ -1649,7 +1664,7 @@ function saveApiKey() {
   state.itickHost=validITickHost(document.getElementById('itickHost').value);
   try{sessionStorage.setItem('apex_itick_host',state.itickHost);}catch(_){}
   try{sessionStorage.setItem('apex_itick_key',state.itickKey);}catch(_){}
-  ITICK_CACHE.clear();
+  ITICK_CACHE.clear();PRICE_META.clear();LIVE_PRICES.clear();
   try { sessionStorage.setItem('apex_td_key', state.apiKey); } catch (_) {}
   TD_CACHE.clear(); tdCooldown=0;
   closeApiModal();
@@ -1759,6 +1774,7 @@ logAudit('APEX initialized: Exchange selector + HK/TSE clean codes + Twelve Data
 activateSymbol(resolveAsset('AAPL', 'US'), '1D');
 
 refreshCurve();
+setInterval(updatePriceBadges,1000);
 </script>
 </body>
 </html>
